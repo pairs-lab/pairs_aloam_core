@@ -1,0 +1,26 @@
+location: .gitman
+sources:
+  - repo: https://github.com/ctu-mrs/aloam
+    name: aloam
+    rev: master
+    type: git
+    params:
+    sparse_paths:
+      -
+    links:
+      - source: ''
+        target: aloam
+    scripts:
+      - git submodule update --init --recursive
+  - repo: https://github.com/ctu-mrs/pairs_aloam_estimator_plugin
+    name: pairs_aloam_estimator_plugin
+    rev: master
+    type: git
+    params:
+    sparse_paths:
+      -
+    links:
+      - source: ''
+        target: pairs_aloam_estimator_plugin
+    scripts:
+      - git submodule update --init --recursive

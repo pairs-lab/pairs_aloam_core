@@ -1,0 +1,128 @@
+<launch>
+
+  <!--//{ ENV VARS -->
+  <arg name="PROFILER" default="$(optenv PROFILER false)" />
+  <arg name="UAV_NAME" default="$(env UAV_NAME)" />
+  <arg name="RUN_TYPE" default="$(env RUN_TYPE)" />
+  <arg name="UAV_TYPE" default="$(env UAV_TYPE)" />
+  <!--//}-->
+
+  <!--//{ FRAMES -->
+  <arg name="fcu_frame" default="$(arg UAV_NAME)/fcu"/>
+  <arg name="lidar_frame" default="$(arg UAV_NAME)/os_sensor"/>
+  <arg name="odom_frame" default="$(arg UAV_NAME)/slam_odom_origin"/>
+  <arg name="map_frame" default="$(arg UAV_NAME)/slam_origin"/>
+  <!--//}-->
+
+  <!--//{ SENSOR & DATA PROCESSING PARAMETERS -->
+
+  <arg name="OUSTER_TYPE" default="OS0-128" />
+
+  <arg name="topic/lidar3d/points_raw" default="os_cloud_nodelet/points" />
+  <arg name="topic/lidar3d/points_proc" default="os_cloud_nodelet/points_processed" />
+  <arg name="topic/lidar3d/points_over_max_range" default="os_cloud_nodelet/points_over_max_range" />
+
+  <arg if="$(eval arg('RUN_TYPE') == 'simulation')" name="pcl_filtration/custom_config/default" value="$(find pairs_aloam_core)/custom_configs/pairs_pcl_tools/simulation.yaml" />
+  <arg unless="$(eval arg('RUN_TYPE') == 'simulation')" name="pcl_filtration/custom_config/default" value="$(find pairs_aloam_core)/custom_configs/pairs_pcl_tools/uav.yaml" />
+
+  <arg if="$(eval arg('RUN_TYPE') == 'simulation')" name="pcl_filtration/custom_config/lidar3d" value="$(find pairs_aloam_core)/custom_configs/pairs_pcl_tools/$(arg OUSTER_TYPE).yaml" />
+  <arg unless="$(eval arg('RUN_TYPE') == 'simulation')" name="pcl_filtration/custom_config/lidar3d" value="$(find pairs_aloam_core)/custom_configs/pairs_pcl_tools/$(arg OUSTER_TYPE).yaml" />
+
+  <!-- no processing of depth in SLAM pipeline -->
+  <arg name="pcl_filtration/custom_config/depth" value="" />
+
+  <!--//}-->
+
+  <!--//{ TOPICS THROTTLE PARAMETERS -->
+  <arg name="throttle" default="true" />
+  <arg name="throttle/lidar3d/raw" default="2.0" />
+  <arg name="throttle/lidar3d/processed" default="2.0" />
+  <arg name="throttle/lidar3d/over_max_range" default="0.5" />
+  <arg name="throttle/map/occupied" default="0.2" />
+  <arg name="throttle/map/free" default="0.2" />
+  <arg name="throttle/octomap_binary" default="1.0" />
+  <arg name="throttle/octomap_point_cloud_centers" default="1.0" />
+  <arg name="throttle/slam/odom" default="10.0" />
+  <arg name="throttle/slam/path" default="1.0" />
+  <!--//}-->
+
+  <!--//{ LAUNCH PARAMETERS (NODE/NODELET) -->
+  <arg name="standalone" default="$(optenv SLAM_STANDALONE false)" />
+  <arg name="debug" default="$(optenv DEBUG false)" />
+  <arg     if="$(eval arg('standalone') or arg('debug'))" name="nodelet" value="standalone" />
+  <arg unless="$(eval arg('standalone') or arg('debug'))" name="nodelet" value="load" />
+  <arg     if="$(eval arg('standalone') or arg('debug'))" name="nodelet_manager" value="" />
+  <arg unless="$(eval arg('standalone') or arg('debug'))" name="nodelet_manager" value="$(arg UAV_NAME)_slam_nodelet_manager" />
+  <arg unless="$(arg debug)" name="launch_prefix" value=""/>
+  <arg     if="$(arg debug)" name="launch_prefix" value="debug_roslaunch"/>
+  <!--//}-->
+
+  <!-- //{ LAUNCH SLAM NODELETS (sensors drivers, data processing, mapping, SLAM) -->
+
+  <!--//{ NODELET MANAGER -->
+  <group ns="$(arg UAV_NAME)">
+    <node if="$(eval arg('standalone') == 0)" pkg="nodelet" type="nodelet" name="$(arg nodelet_manager)" args="manager" output="screen" launch-prefix="$(arg launch_prefix) nice -n -7">
+      <param name="num_worker_threads" value="12" />
+    </node>
+  </group>
+  <!--//}-->
+
+  <!--//{ OS DRIVER NODELET (UAV ONLY) -->
+  <include if="$(eval arg('RUN_TYPE') == 'uav')" file="$(find ouster_ros)/launch/uav.launch" >
+
+    <arg name="lidar_mode" value="512x10" />
+
+    <arg name="nodelet" value="$(arg nodelet)" />
+    <arg name="nodelet_manager" value="$(arg nodelet_manager)" />
+  </include>
+  <!--//}-->
+
+  <!--//{ DATA PROCESSING NODELET -->
+  <include file="$(find pairs_aloam_core)/launch/uav_os_filtration.launch">
+
+    <arg name="UAV_NAME" value="$(arg UAV_NAME)" />
+
+    <arg name="nodelet" value="$(arg nodelet)" />
+    <arg name="nodelet_manager" value="$(arg nodelet_manager)" />
+    <arg name="launch_prefix" value="$(arg launch_prefix)" />
+
+    <!-- Ouster -->
+    <arg name="topic/lidar3d/points_raw" value="$(arg topic/lidar3d/points_raw)" />
+    <arg name="topic/lidar3d/points_proc" value="$(arg topic/lidar3d/points_proc)" />
+    <arg name="topic/lidar3d/points_over_max_range" value="$(arg topic/lidar3d/points_over_max_range)" />
+
+    <arg name="custom_config/default" value="$(arg pcl_filtration/custom_config/default)" />
+    <arg name="custom_config/lidar3d" value="$(arg pcl_filtration/custom_config/lidar3d)" />
+    <arg name="custom_config/depth" value="$(arg pcl_filtration/custom_config/depth)" />
+
+  </include>
+  <!--//}-->
+
+  <!--//{ ALOAM SLAM NODELET -->
+  <include file="$(find aloam_slam)/launch/aloam.launch">
+    <arg name="UAV_NAME" value="$(arg UAV_NAME)"/>
+
+    <arg name="points_topic" value="$(arg topic/lidar3d/points_proc)" />
+
+    <arg name="debug" value="$(arg debug)" />
+    <arg name="launch_delay" default="1" />
+
+  </include>
+  <!--//}-->
+
+  <!--//}-->
+
+  <!-- THROTTLED TOPICS -->
+
+  <!--//{ LAUNCH TOPICS THROTTLE -->
+  <group if="$(arg throttle)" ns="$(arg UAV_NAME)">
+
+    <node name="lidar3d_processed_throttler" type="throttle" pkg="topic_tools"
+          args="messages /$(arg UAV_NAME)/os_cloud_nodelet/points_processed $(arg throttle/lidar3d/processed) /$(arg UAV_NAME)/os_cloud_nodelet/points_processed/throttled" />
+    <node name="slam_odom_throttler" type="throttle" pkg="topic_tools"
+          args="messages /$(arg UAV_NAME)/slam/odom $(arg throttle/slam/odom) /$(arg UAV_NAME)/slam/odom/throttled" />
+
+  </group>
+  <!--//}-->
+
+</launch>
