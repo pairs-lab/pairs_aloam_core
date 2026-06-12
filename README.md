@@ -7,5 +7,5 @@ Metapackage containing submodules, launch files, config files, scripts, and othe
 
 | Repository                                                                          |
 |-------------------------------------------------------------------------------------|
-| [aloam](https://github.com/ctu-mrs/aloam)                                           |
+| [aloam](https://github.com/pairs-lab/aloam)                                           |
 | [pairs_aloam_estimator_plugin](https://github.com/pairs-lab/pairs_aloam_estimator_plugin) |
