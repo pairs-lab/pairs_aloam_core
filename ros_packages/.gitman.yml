@@ -1,6 +1,6 @@
 location: .gitman
 sources:
-  - repo: https://github.com/ctu-mrs/aloam
+  - repo: https://github.com/pairs-lab/aloam
     name: aloam
     rev: master
     type: git
@@ -12,7 +12,7 @@ sources:
         target: aloam
     scripts:
       - git submodule update --init --recursive
-  - repo: https://github.com/ctu-mrs/pairs_aloam_estimator_plugin
+  - repo: https://github.com/pairs-lab/pairs_aloam_estimator_plugin
     name: pairs_aloam_estimator_plugin
     rev: master
     type: git
